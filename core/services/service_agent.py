@@ -1,5 +1,6 @@
 import sqlite3
 from typing import Any, Dict, Generic, Iterator, List
+import uuid
 
 from langchain_core.prompts import ChatPromptTemplate, HumanMessagePromptTemplate
 from langchain_openai import ChatOpenAI
@@ -62,6 +63,9 @@ class AgentService(ModelService[T]):
         current_state =  self.agent.get_state(config)
         return current_state
 
+    def generate_thread_id(self):
+        return str(uuid.uuid4())
+
 
 class ToolAgentService(AgentService[WeatherAgentResponse]):
     def __init__(self, model):
@@ -77,23 +81,67 @@ class ToolAgentService(AgentService[WeatherAgentResponse]):
             )
         return self._instince[self._model]
 
+    def test_stream(self,input_info,config_info):
+        stream = self.agent.stream(input_info,config=config_info,stream_mode=["updates", "custom"],version="v2")
+        for chunk in stream:
+            if chunk["type"] == "custom":
+                print(f"custom message:{chunk['data']}")
+            elif chunk["type"] == "updates":
+                pass
+        return 
+
+    def test_stream_events(self,input_info,config_info):
+        stream = self.agent.stream_events(input_info,config=config_info,version="v3")
+        for message in stream.messages:
+            for delta in message.text:
+                print(delta, end="", flush=True)
+            for chunk in message.tool_calls:
+                print(f"tool call chunk: {chunk}")
+            finalized = message.tool_calls.get()
+            if finalized:
+                print(f"finalized tool calls: {finalized}")
+
+        for call in stream.tool_calls:
+            print(f"{call.tool_name}({call.input})")
+            for delta in call.output_deltas:
+                print(delta, end="", flush=True)
+            print(call.output, call.error)
+        final = stream.output
+        return final
+
+    def test_command(self,input_info,config_info):
+        result = self.agent.invoke(input_info,config=config_info)
+        pending = result["__interrupt__"][0]
+        assert pending.response_schema == Decision.model_json_schema()
+        result = self.agent.invoke(Command(resume={"approved": True}), config=config_info)  # 实际场景等待二次唤醒
+        return result
+
+    def test_checkpoint(self,input_info,config_info):
+        return self.test_command(input_info,config_info)
+
 
 if __name__ == "__main__":
-    thread_id = "8"
     service = ToolAgentService(configure.bailian_model)
-    messages = service.get_messages({"question": "西安今天天气怎么样"})
-    result = service.agent.invoke({"messages":messages},config={"configurable": {"thread_id": thread_id}})
-    pending = result["__interrupt__"][0]
-    assert pending.response_schema == Decision.model_json_schema() # 实际场景阻塞等待响应
-    result = service.agent.invoke(Command(resume={"approved": True}), config={"configurable": {"thread_id": thread_id}})
+    thread_id = service.generate_thread_id()
+    config_info = {"configurable": {"thread_id": thread_id}}
 
-    # checkpoint 短期记忆
-    messages = service.get_messages({"question": "明天呢"})
-    result = service.agent.invoke({"messages":messages}, config={"configurable": {"thread_id": thread_id}})
-    pending = result["__interrupt__"][0]
-    assert pending.response_schema == Decision.model_json_schema()
-    result = service.agent.invoke(Command(resume={"approved": False}), config={"configurable": {"thread_id": thread_id}})
-    
+    messages = service.get_messages({"question": "hello?"})
+    input_info = {"messages":messages}
+    # service.test_stream_events(input_info,config_info)
+
+    # messages = service.get_messages({"question": "现在几点了"})
+    # input_info["messages"] = messages
+    # service.test_stream(input_info,config_info)
+
+    # messages = service.get_messages({"question": "西安今天天气怎么样"})
+    # input_info["messages"] = messages
+    # service.test_command(input_info,config_info)
+
+    # # checkpoint 短期记忆
+    # messages = service.get_messages({"question": "明天呢"})
+    # input_info["messages"] = messages
+    # service.test_checkpoint(input_info,config_info)
+   
     # checkpoint 历史会话
     state = service.get_state(thread_id,is_history=True)
 

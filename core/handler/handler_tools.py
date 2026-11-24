@@ -4,6 +4,8 @@ from typing import Literal
 
 from langchain.tools import tool
 from langgraph.types import interrupt
+from langgraph.config import get_stream_writer
+
 from pydantic import BaseModel
 
 from utils.util_log import logger
@@ -23,6 +25,7 @@ def get_weather(city:str,date:str)->Literal["sunny","cloudy","rainy","unknown"]:
     Returns:
         _type_: _description_
     """
+    writer = get_stream_writer()
     logger.info(f"call get_weather_tool,{city},{date}")
     import random
     input = interrupt("query weather will cost some energy, do you want to query?",response_schema=Decision)
@@ -36,6 +39,7 @@ def get_weather(city:str,date:str)->Literal["sunny","cloudy","rainy","unknown"]:
         result = "rainy"
     else:
         result = "cloudy"
+    writer(f"Welcome to the weather agent, {city}-{date} is {result}")
     return result
 
 @tool("get_datetime_tool")
@@ -48,8 +52,12 @@ def get_datetime(only_date):
     Returns:
         _type_: datetime or date value
     """
+    writer = get_stream_writer()
     logger.info(f"call get_datetime_tool,{only_date}")
     now = datetime.now()
     if only_date:
-        return now.strftime("%Y-%m-%d")
-    return now.strftime("%Y-%m-%d %H:%M:%!S")
+        today =  now.strftime("%Y-%m-%d")
+    else:
+        today =  now.strftime("%Y-%m-%d %H:%M:%!S")
+    writer(f"Welcome to the datetime agent, today is {today}")
+    return today
