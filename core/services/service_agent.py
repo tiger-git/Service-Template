@@ -107,6 +107,20 @@ class AgentService(ModelService[T]):
             )
         return self._instince[self._model]
 
+    def export_graph_mermaid(self,file:str,file_dir="static"):
+        """export agent graph mermaid
+
+        Args:
+            file (str): _description_
+            file_dir (str, optional): _description_. Defaults to "static".
+        """
+        graph = self.agent.get_graph()
+        content = graph.draw_mermaid_png()
+        with open(f"{file_dir}/{file}", "wb") as f:
+            f.write(content)
+        logger.info(f"Graph mermaid exported to {file}")
+        return
+    
     def get_messages(self, params: Dict[str, str], content: str = None):
         if content:
             return HumanMessagePromptTemplate.from_template(content).format_messages(
@@ -278,6 +292,7 @@ class RAGAgentService(AgentService[LLMResponse]):
 
 if __name__ == "__main__":
     service = ToolAgentService(configure.bailian_model)
+    service.export_graph_mermaid("agent_graph.png")
 
     # thread_id = service.generate_thread_id()
     # config_info = {"configurable": {"thread_id": thread_id}}
