@@ -23,6 +23,12 @@ class Configure(BaseSettings):
     # sdk_services: ItemConfigServices  # sdk服务参数配置【偏向外部业务】
 
     # 基于环境变量.env
+    # app config
+    app_name: str = Field("Service", description="app name")
+    docs_url: str | None = Field(None, description="docs url")
+    redocs_url: str | None = Field(None, description="redocs url")
+    log_level: str = Field("INFO", description="log level")
+
     # mysql config
     mysql_host: str = Field("localhost", description="mysql host")
     mysql_port: int = Field(3306, description="mysql port")
@@ -30,17 +36,21 @@ class Configure(BaseSettings):
     mysql_password: str = Field("", description="mysql password")
     mysql_db: str = Field(..., description="mysql database")
     mysql_connect_url: str = Field("", description="mysql connection url")
+
     # redis config
     redis_host: str = Field("localhost", description="redis host")
     redis_port: int = Field(6379, description="redis port")
     redis_password: str = Field("", description="redis password")
     redis_db_index: int = Field(0, description="redis db index")
     redis_connect_url: str = Field("", description="redis connection url")
-    # app config
-    app_name: str = Field("Service", description="app name")
-    docs_url: str | None = Field(None, description="docs url")
-    redocs_url: str | None = Field(None, description="redocs url")
-    log_level: str = Field("INFO", description="log level")
+
+    # postgres config
+    postgres_host: str = Field("localhost", description="postgres host")
+    postgres_port: int = Field(5432, description="postgres port")
+    postgres_user: str = Field("postgres", description="postgres user")
+    postgres_password: str = Field("", description="postgres password")
+    postgres_db: str = Field(..., description="postgres database")
+    postgres_connect_url: str = Field("", description="postgres connection url")
 
     # ==== LLM config ===
     openai_model: str = Field("gpt-5.4", description="OpenAI model name")
@@ -96,6 +106,18 @@ class Configure(BaseSettings):
         if url := self.redis_connect_url:
             return url
         url = f"redis://:{self.redis_password}@{self.redis_host}:{self.redis_port}/{self.redis_db_index}"
+        return url
+
+    @computed_field
+    @property
+    def postgres_url(self) -> str:
+        """
+        relational database[postgres]
+        :return:
+        """
+        if url := self.postgres_connect_url:
+            return url
+        url = f"postgres://{self.postgres_user}:{self.postgres_password}@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}?sslmode=disable"
         return url
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8",extra="ignore")
