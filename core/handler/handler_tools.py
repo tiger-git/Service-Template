@@ -16,7 +16,7 @@ class Decision(BaseModel):
 
 
 @tool("get_weather_tool")
-def get_weather(city: str, date: str) -> Literal["sunny", "cloudy", "rainy", "unknown"]:
+def get_weather(city: str, date: str, runtime: ToolRuntime) -> Literal["sunny", "cloudy", "rainy", "unknown"]:
     """get weather
 
     Args:
@@ -36,6 +36,10 @@ def get_weather(city: str, date: str) -> Literal["sunny", "cloudy", "rainy", "un
     #     logger.info(f"city: {city}, date: {date}, weather query cancelled, note: {input.note}")
     #     return "unknown"
 
+    # # test tool retry
+    # thread_id = runtime.config["metadata"].get("thread_id", "unknown")
+    # raise Exception(f"test tool retry, thread_id:{thread_id}")
+    
     if random.random() > 0.4:
         result = "sunny"
     elif random.random() < 0.3:

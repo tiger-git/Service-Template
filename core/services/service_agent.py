@@ -7,6 +7,7 @@ from langchain_openai import ChatOpenAI
 from langchain.agents import create_agent
 from langchain_core.prompts import ChatPromptTemplate, HumanMessagePromptTemplate
 from langchain_core.messages import BaseMessage
+from langchain.agents.middleware import SummarizationMiddleware, ToolRetryMiddleware
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import StateSnapshot, Command
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -64,6 +65,14 @@ class AgentService(ModelService[T]):
             response_format=self.output_model,
             checkpointer=self.checkpoint,  # checkpoint from SqliteSaver/PostgresSaver
             store=self.store,  # store from PostgresStore
+            name="AgentService",
+            middleware=[
+                SummarizationMiddleware(
+                    model=self.llm,
+                    keep=["messages", 2],
+                    max_tokens_before_summary=500,   # 故意调小
+                )
+            ]
         )
         return agent
 
@@ -269,6 +278,7 @@ class RAGAgentService(AgentService[LLMResponse]):
             store=self.store,  # store from PostgresStore
             # state_schema=DemoAgentState,
             context_schema=DemoContext,
+            middleware=[ToolRetryMiddleware(max_retries=2)],
         )
         return agent
 
@@ -292,17 +302,22 @@ class RAGAgentService(AgentService[LLMResponse]):
 
 if __name__ == "__main__":
     service = ToolAgentService(configure.bailian_model)
-    service.export_graph_mermaid("agent_graph.png")
-
+    # service.export_graph_mermaid("agent_graph.png")
+    
+    thread_id = "edeccba9-d5a6-4a43-b7ab-c4d9b9e5d9c0"
     # thread_id = service.generate_thread_id()
-    # config_info = {"configurable": {"thread_id": thread_id}}
+
+    config_info = {"configurable": {"thread_id": thread_id}}
 
     # messages = service.get_messages({"question": "hello?"})
-    # input_info = {"messages":messages}
-    # service.test_stream_events(input_info,config_info)
+    messages = service.get_messages({"question": "西安今天天气如何"})
+
+    input_info = {"messages":messages}
+    service.test_stream_events(input_info,config_info)
 
     # RAG
     rag_service = RAGAgentService(configure.bailian_model)
-    rag_service.test_store()
+    # rag_service.test_store()
+
     # result = prompt_service.run_demo_rag_agent("最近要去北京出差，至少待3天，帮我规划下行程，并请帮我提供报销标准。注意出行当天往返地必须是晴天，接受顺延日期。")
     pass
